@@ -1,0 +1,6 @@
+# Python deps for the FastAPI backend.
+
+fastapi==0.115.*        # web framework
+uvicorn[standard]==0.34.*  # ASGI server that runs the app
+psycopg[binary]==3.2.*  # PostgreSQL driver (v3)
+python-dotenv==1.0.*    # loads .env when run locally

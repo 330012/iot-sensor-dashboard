@@ -1,0 +1,5 @@
+# Python deps for running db/seed.py from your machine.
+# Later phases (API, dashboard) will add their own requirements.
+
+psycopg[binary]==3.2.*   # PostgreSQL driver (v3)
+python-dotenv==1.0.*     # loads .env into the environment
