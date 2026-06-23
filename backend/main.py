@@ -47,7 +47,8 @@ def latest_readings(
     sql = """
         SELECT id, machine_id, sensor_type, value, recorded_at
         FROM sensor_readings
-        WHERE (%(machine_id)s IS NULL OR machine_id = %(machine_id)s)
+        -- ::text tells Postgres the param's type; without it "$1 IS NULL" is ambiguous.
+        WHERE (%(machine_id)s::text IS NULL OR machine_id = %(machine_id)s)
         ORDER BY recorded_at DESC
         LIMIT %(limit)s;
     """
@@ -78,8 +79,9 @@ def aggregates(
             min(value)                           AS min,
             max(value)                           AS max
         FROM sensor_readings
-        WHERE (%(machine_id)s IS NULL OR machine_id = %(machine_id)s)
-          AND (%(sensor_type)s IS NULL OR sensor_type = %(sensor_type)s)
+        -- ::text casts resolve "param IS NULL" type ambiguity (see /readings/latest).
+        WHERE (%(machine_id)s::text IS NULL OR machine_id = %(machine_id)s)
+          AND (%(sensor_type)s::text IS NULL OR sensor_type = %(sensor_type)s)
         GROUP BY bucket
         ORDER BY bucket;
     """

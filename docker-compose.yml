@@ -32,10 +32,22 @@ services:
     environment:
       POSTGRES_HOST: db   # the DB service is reachable as "db" inside compose
     ports:
-      - "8000:8000"
+      # Host 8001 -> container 8000 (host 8000 is used by another project).
+      - "8001:8000"
     depends_on:
       db:
         condition: service_healthy   # wait until Postgres accepts connections
+
+  dashboard:
+    build: ./dashboard
+    container_name: iot-dashboard
+    environment:
+      # Reach the API by its compose service name (container port is still 8000).
+      API_BASE_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
 
 volumes:
   pgdata:

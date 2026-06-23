@@ -1,0 +1,6 @@
+# Python deps for the Streamlit dashboard.
+
+streamlit>=1.39,<2            # the dashboard UI
+requests>=2.31,<3             # HTTP calls to the backend API
+pandas>=2.2,<3                # shaping data for charts/tables
+streamlit-autorefresh>=1.0.1,<2  # periodic rerun for the "live" feel

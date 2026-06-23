@@ -9,20 +9,45 @@ This is a demo, not a production system — it's built to be read and understood
 ## Stack
 
 - **PostgreSQL 16** — stores sensor readings
-- **FastAPI** — runs SQL queries and serves them as JSON *(later phase)*
-- **Streamlit** — charts the data *(later phase)*
+- **FastAPI** — runs SQL queries and serves them as JSON
+- **Streamlit** — charts the data
 - **Docker Compose** — ties it together
+
+## Architecture
+
+```text
+┌─────────────┐  INSERT   ┌─────────────────┐    SQL     ┌──────────────┐   HTTP/JSON   ┌──────────────┐
+│  db/seed.py │ ────────► │  PostgreSQL 16  │ ◄────────► │   FastAPI    │ ────────────► │  Streamlit   │
+│ (~2000 rows)│           │ sensor_readings │            │  host :8001  │               │  dashboard   │
+└─────────────┘           │  (port 5432)    │            │  (api:8000)  │               │  host :8501  │
+                          └─────────────────┘            └──────────────┘               └──────────────┘
+```
+
+Host ports are shown. Inside the compose network the dashboard calls the API as
+`http://api:8000` — the API container still listens on 8000; only the published
+host port is 8001 (8000 was taken by another local project). A live ingestion
+simulator (Phase 4) and optional Redis caching (Phase 5) are planned, not built.
 
 ## Project layout
 
-```
+```text
 iot-sensor-dashboard/
-├── docker-compose.yml   # services (Phase 1: just Postgres)
+├── docker-compose.yml   # db + api + dashboard services
 ├── .env                 # DB credentials / connection settings
 ├── requirements.txt     # Python deps for the seed script
-└── db/
-    ├── schema.sql       # sensor_readings table + index
-    └── seed.py          # inserts ~2000 rows of demo data
+├── db/
+│   ├── schema.sql       # sensor_readings table + index
+│   └── seed.py          # inserts ~2000 rows of demo data
+├── backend/             # FastAPI service (raw SQL endpoints)
+│   ├── main.py          # the endpoints
+│   ├── db.py            # psycopg connection helper
+│   ├── requirements.txt
+│   └── Dockerfile
+└── dashboard/           # Streamlit app (consumes the API over HTTP)
+    ├── app.py           # UI: filters, metrics, chart, anomalies
+    ├── api.py           # HTTP client for the backend
+    ├── requirements.txt
+    └── Dockerfile
 ```
 
 ## The data
@@ -104,27 +129,56 @@ so every query is visible in [backend/main.py](backend/main.py).
 ### Run it
 
 ```powershell
-docker compose up -d --build   # starts db + api
-docker compose ps              # both should be running; db healthy
+docker compose up -d --build   # build & start the whole stack (db, api, dashboard)
+docker compose ps              # all should be running; db healthy
 ```
 
-The API listens on `http://localhost:8000` (interactive docs at `/docs`).
+The API listens on `http://localhost:8001` on the host (interactive docs at
+`/docs`) — port 8001, not 8000, because another local project is using 8000.
 
 ### Verify each endpoint
 
 Use `curl.exe` in PowerShell (plain `curl` is an alias for `Invoke-WebRequest`):
 
 ```powershell
-curl.exe http://localhost:8000/machines
-curl.exe "http://localhost:8000/readings/latest?machine_id=M-100&limit=5"
-curl.exe "http://localhost:8000/aggregates?machine_id=M-100&sensor_type=temperature&window=1h"
-curl.exe "http://localhost:8000/anomalies?sensor_type=temperature"
+curl.exe http://localhost:8001/machines
+curl.exe "http://localhost:8001/readings/latest?machine_id=M-100&limit=5"
+curl.exe "http://localhost:8001/aggregates?machine_id=M-100&sensor_type=temperature&window=1h"
+curl.exe "http://localhost:8001/anomalies?sensor_type=temperature"
 ```
 
 > The seeded data is clean (a daily cycle plus small noise), so `/anomalies` at
 > the default 3σ usually returns `[]` — that's correct, not a bug. Lower the bar
 > to see it flag the tails, e.g. `?sensor_type=temperature&sigma=2`. Real spikes
-> arrive once the Phase 3 simulator is added.
+> arrive once the Phase 4 simulator is added.
+
+## Phase 3 — the Streamlit dashboard
+
+A Streamlit app (`dashboard/`) that reads everything over HTTP from the API — it
+never touches Postgres directly. The same `docker compose up -d --build` above
+also builds and starts it, so just open `http://localhost:8501`.
+
+What it shows:
+
+- **Sidebar filters:** machine, sensor type, time window (bucket size: `1m`/`1h`/`1d`),
+  and a **σ slider** for the anomaly threshold.
+- **Metric cards:** latest value, average, min, and max for the current selection.
+- **Time-series line chart:** avg/min/max per time bucket.
+- **Anomaly table:** flagged readings from `/anomalies`, visually highlighted,
+  with a "looks healthy" message when nothing crosses the threshold.
+
+It auto-refreshes every few seconds. Inside the compose network it reaches the
+API via `API_BASE_URL=http://api:8000`; only the host-facing ports differ (8501
+for the dashboard, 8001 for the API). Note the seed data is static, so values
+hold steady between refreshes until the Phase 4 simulator makes them live.
+
+## Project status
+
+- [x] Phase 1 — Postgres schema, deterministic seed, docker-compose
+- [x] Phase 2 — FastAPI backend with SQL endpoints
+- [x] Phase 3 — Streamlit dashboard
+- [ ] Phase 4 — live ingestion simulator (data pipeline)
+- [ ] Phase 5 (optional) — Redis caching
 
 ## Stopping / resetting
 
