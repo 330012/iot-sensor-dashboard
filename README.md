@@ -92,4 +92,4 @@ Stop the stack with `docker compose down` (add `-v` to also wipe the database).
 - [x] Phase 2 — FastAPI backend with SQL endpoints
 - [x] Phase 3 — Streamlit dashboard
 - [x] Phase 4 — live ingestion simulator
-- [ ] Phase 5 (optional) — Redis caching
+- [ ] Phase 5 (ongoing) — Redis caching
