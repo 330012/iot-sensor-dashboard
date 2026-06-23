@@ -49,5 +49,21 @@ services:
     depends_on:
       - api
 
+  # Opt-in live data simulator. NOT started by `docker compose up` — the profile
+  # keeps it out of the default stack. Start it on its own with
+  # `docker compose up simulator`; stop with Ctrl-C or `docker compose stop simulator`.
+  simulator:
+    build:
+      context: .                      # root context so it can copy db/seed.py + ingest.py
+      dockerfile: simulator/Dockerfile
+    container_name: iot-simulator
+    profiles: ["simulator"]
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db               # reach Postgres by service name inside the network
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:

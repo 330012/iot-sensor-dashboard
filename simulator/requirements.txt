@@ -1,0 +1,4 @@
+# Deps for the live ingestion simulator (same driver as the seed/backend).
+
+psycopg[binary]==3.2.*   # PostgreSQL driver (v3)
+python-dotenv==1.0.*     # loads .env when run locally
